@@ -1,0 +1,45 @@
+-- SQLDelight generates type-safe Kotlin from this SQL.
+-- File: shared/src/commonMain/sqldelight/com/has/data/db/HasDatabase.sq
+
+CREATE TABLE IF NOT EXISTS SavedRoute (
+    id                  INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name                TEXT    NOT NULL,
+    source_stop_id      TEXT    NOT NULL,
+    source_stop_name    TEXT    NOT NULL,
+    source_stop_lat     REAL    NOT NULL,
+    source_stop_lng     REAL    NOT NULL,
+    destination_name    TEXT    NOT NULL,
+    destination_lat     REAL    NOT NULL,
+    destination_lng     REAL    NOT NULL,
+    dest_stop_id        TEXT    NOT NULL  -- BVG stop ID resolved for the destination
+);
+
+-- Queries --
+
+insertRoute:
+INSERT INTO SavedRoute (
+    name, source_stop_id, source_stop_name, source_stop_lat, source_stop_lng,
+    destination_name, destination_lat, destination_lng, dest_stop_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateRoute:
+UPDATE SavedRoute SET
+    name             = ?,
+    source_stop_id   = ?,
+    source_stop_name = ?,
+    source_stop_lat  = ?,
+    source_stop_lng  = ?,
+    destination_name = ?,
+    destination_lat  = ?,
+    destination_lng  = ?,
+    dest_stop_id     = ?
+WHERE id = ?;
+
+deleteRoute:
+DELETE FROM SavedRoute WHERE id = ?;
+
+selectAll:
+SELECT * FROM SavedRoute ORDER BY id ASC;
+
+selectById:
+SELECT * FROM SavedRoute WHERE id = ?;
