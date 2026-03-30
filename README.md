@@ -3,11 +3,23 @@
 A minimal Kotlin Multiplatform app for teenagers in Berlin.
 Shows the next BVG bus/tram/train for preconfigured source→destination pairs.
 
+This was done because daughter is very "just-in-time" and wants to know the next bus or train. Or rather because I liked to dabble with 1) mobile development, 2) Kotlin, 3) Kotlin Multiplatform. Normal BVG app or Google Maps has too many bells and whistles. This thing lets one preconfigure the stop and the destination to one thing that is routinely travelled, like a way to school. Result is a "curated" very quick to view traffic schedule viewing experience that you can have running to the traffic stop while getting your pants on. The time is not from the current location of the user but the stop that the user wants to use because .... oh well, I like it that way.
+
+This thing was done in THREE HOURS. Artificial intelligence is a helluva drug!
+
 ```
 BOS    🚌 M85    5 min    ↻
 Sport  🚊 M13    3 min    ↻
 Alex   🚆 S41   12 min    ↻
 ```
+
+---
+
+## Screenshots
+
+|              Departures               | Routes | Add route — pick stop | Add route — ready | Edit route |
+|:-------------------------------------:|:---:|:---:|:---:|:---:|
+| ![Departures screen](assets/deps.png) | ![Routes screen](assets/routes.png) | ![Add route — stop picker](assets/addRoute.png) | ![Add route — ready to save](assets/addRoute2.png) | ![Edit route](assets/editRoute.png) |
 
 ---
 
@@ -17,10 +29,11 @@ Alex   🚆 S41   12 min    ↻
 ┌─────────────────────────────────────────────────┐
 │                  shared (KMP)                   │
 │                                                 │
-│  api/          BvgApiClient (Ktor)              │
-│    BvgApiClient.kt   → GET /stops/nearby        │
+│  api/                                           │
+│    BvgApiClient.kt   → GET /locations/nearby    │
 │                      → GET /locations           │
 │                      → GET /journeys            │
+│    NominatimClient.kt → address geocoding       │
 │                                                 │
 │  data/         Repositories + SQLDelight DB     │
 │    RouteRepository.kt    persist saved routes   │
@@ -52,36 +65,44 @@ Alex   🚆 S41   12 min    ↻
 | iOS UI | SwiftUI |
 | iOS StateFlow bridge | [SKIE](https://skie.touchlab.co/) |
 | Transit data | [BVG REST v6](https://v6.bvg.transport.rest) (no key needed) |
+| Geocoding | [Nominatim / OpenStreetMap](https://nominatim.openstreetmap.org) (no key needed) |
 
 ---
 
-## BVG REST API — Key Endpoints
+## API Usage
 
 All requests go directly from the device. **No backend required.**
 
-### Find stops near GPS location (source stop picker)
+### Source stop picker — find stops near an address (two steps)
+
+**Step 1:** Geocode the typed address via Nominatim:
 ```
-GET https://v6.bvg.transport.rest/stops/nearby
-  ?latitude=52.468&longitude=13.322&results=8
+GET https://nominatim.openstreetmap.org/search
+  ?q=Belziger+Str.+35&format=json&countrycodes=de&limit=6
+```
+Returns lat/lng for the address.
+
+**Step 2:** Find nearby BVG stops at those coordinates:
+```
+GET https://v6.bvg.transport.rest/locations/nearby
+  ?latitude=52.48&longitude=13.35&results=20&distance=1200&stops=true
 ```
 
-### Search stop/place by name (destination picker)
-```
-GET https://v6.bvg.transport.rest/locations
-  ?query=Berthold-Otto-Schule&results=5&stops=true
-```
+### Destination picker — address only
 
-### Next journey between two stops (main screen data)
+Same Nominatim geocoding as step 1. The destination is stored as coordinates; the nearest BVG stop is resolved automatically on save (used for journey queries).
+
+### Next journey — main screen data
 ```
 GET https://v6.bvg.transport.rest/journeys
-  ?from=900000044201   ← BVG stop ID for Albertstr.
-  &to=900000044678     ← BVG stop ID for destination
-  &results=1
+  ?from=900000044201   ← BVG stop ID (source stop)
+  &to=900000044678     ← BVG stop ID (nearest to destination)
+  &results=3
 ```
 
 Response → `journeys[0].legs[0]` contains:
 - `departure` — realtime ISO datetime
-- `plannedDeparture` — scheduled ISO datetime  
+- `plannedDeparture` — scheduled ISO datetime
 - `line.name` — e.g. `"M85"`
 - `line.product` — `"bus"` / `"suburban"` / `"subway"` / `"tram"`
 - `direction` — headsign string
@@ -93,45 +114,42 @@ Response → `journeys[0].legs[0]` contains:
 ### Prerequisites
 
 - Android Studio Iguana or later (with KMP plugin)
-- Xcode 15+
-- JDK 17+
+- Android Gradle Plugin 9.0+
+- Gradle 9.4+
+- JDK 21+
+- Xcode 15+ (iOS only)
 
 ### Android
 
 ```bash
-# Clone and open in Android Studio
-# Run :androidApp on emulator or device
+./gradlew :androidApp:assembleDebug
 ./gradlew :androidApp:installDebug
 ```
+
+Or run directly from Android Studio with the `androidApp` configuration selected.
 
 ### iOS
 
 ```bash
-# 1. Build the shared framework first
+# 1. Build the shared framework
 ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64
 
-# 2. Install SKIE plugin in shared/build.gradle.kts:
-#    id("co.touchlab.skie") version "0.8.4"
-
-# 3. Open iosApp/iosApp.xcodeproj in Xcode
-# 4. Run on simulator
+# 2. Open iosApp/iosApp.xcodeproj in Xcode and run on simulator
 ```
 
-### Add SKIE for iOS (StateFlow → AsyncStream)
+### Gradle properties (gradle.properties)
 
-In `shared/build.gradle.kts`, add:
-```kotlin
-plugins {
-    // ... existing plugins ...
-    id("co.touchlab.skie") version "0.8.4"
-}
+The following properties are set for Windows compatibility and performance:
+
+```properties
+org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Djava.io.tmpdir=C:/Users/<you>/AppData/Local/Temp
+org.gradle.parallel=true
+org.gradle.caching=true
+kotlin.native.ignoreDisabledTargets=true
 ```
 
-In `gradle/libs.versions.toml`:
-```toml
-[plugins]
-skie = { id = "co.touchlab.skie", version = "0.8.4" }
-```
+> The `java.io.tmpdir` override is needed on Windows to avoid SQLDelight's sqlite-jdbc
+> trying to extract a native DLL to `C:\WINDOWS\` (requires admin rights).
 
 ---
 
@@ -146,7 +164,8 @@ has-app/
 │   └── src/
 │       ├── commonMain/kotlin/com/has/
 │       │   ├── api/
-│       │   │   └── BvgApiClient.kt        # Ktor HTTP + DTOs
+│       │   │   ├── BvgApiClient.kt        # Ktor HTTP + DTOs
+│       │   │   └── NominatimClient.kt     # Address geocoding
 │       │   ├── data/
 │       │   │   ├── RouteRepository.kt     # SQLDelight CRUD
 │       │   │   └── DepartureRepository.kt # Live polling
@@ -168,6 +187,7 @@ has-app/
 │               └── HasDatabase.sq         # SQL schema + queries
 ├── androidApp/
 │   ├── build.gradle.kts
+│   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── kotlin/com/has/android/
 │       │   ├── MainActivity.kt            # Entry point + nav
@@ -186,6 +206,15 @@ has-app/
 
 ---
 
+## Route Configuration Flow
+
+1. Tap **+** on the main screen to open the route form
+2. **Source stop**: type an address → pick from Nominatim suggestions → pick a nearby BVG stop
+3. **Destination**: type an address → pick from Nominatim suggestions (coordinates stored directly)
+4. On save, the nearest BVG stop to the destination is resolved automatically for journey queries
+
+---
+
 ## Auto-refresh Logic
 
 - `DepartureRepository.startAutoRefresh()` launches a coroutine that:
@@ -199,7 +228,7 @@ has-app/
 
 ## Adding More Cities
 
-The BVG REST API is Berlin-specific. For other cities, swap the base URL:
+The BVG REST API is Berlin-specific. For other cities, swap the base URL in `BvgApiClient.kt`:
 
 | City | API base |
 |---|---|
@@ -209,3 +238,4 @@ The BVG REST API is Berlin-specific. For other cities, swap the base URL:
 | All Germany (DB) | `https://v6.db.transport.rest` |
 
 All share the same HAFAS REST API interface — no code changes needed beyond the base URL.
+Nominatim geocoding works for all German cities without any changes.
