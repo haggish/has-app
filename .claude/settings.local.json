@@ -1,7 +1,8 @@
 {
   "permissions": {
     "allow": [
-      "WebSearch"
+      "WebSearch",
+      "Bash(./gradlew :androidApp:assembleDebug --no-daemon)"
     ]
   }
 }

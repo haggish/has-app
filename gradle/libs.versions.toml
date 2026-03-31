@@ -12,6 +12,7 @@ activity-compose = "1.9.0"
 lifecycle = "2.8.3"
 navigation-compose = "2.7.7"
 accompanist = "0.34.0"
+ktlint = "12.2.0"
 
 [libraries]
 # Ktor (HTTP client — calls BVG REST API)
@@ -30,6 +31,10 @@ sqldelight-coroutines       = { module = "app.cash.sqldelight:coroutines-extensi
 
 # Coroutines
 coroutines-core             = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core",     version.ref = "coroutines" }
+coroutines-test             = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test",     version.ref = "coroutines" }
+
+# SQLDelight JVM driver (in-memory SQLite for unit tests)
+sqldelight-jvm              = { module = "app.cash.sqldelight:sqlite-driver",                 version.ref = "sqldelight" }
 
 # Serialization
 kotlinx-serialization       = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -59,3 +64,4 @@ androidKmpLibrary      = { id = "com.android.kotlin.multiplatform.library", vers
 kotlinSerialization    = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 sqldelight             = { id = "app.cash.sqldelight",                 version.ref = "sqldelight" }
 composeCompiler        = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ktlint                 = { id = "org.jlleitschuh.gradle.ktlint",       version.ref = "ktlint" }

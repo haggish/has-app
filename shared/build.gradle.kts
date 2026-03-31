@@ -12,6 +12,8 @@ kotlin {
         minSdk = 26
     }
 
+    jvm() // host target for unit tests
+
     listOf(iosX64(), iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
             baseName = "shared"
@@ -47,6 +49,22 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
             implementation(libs.sqldelight.native)
+        }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.coroutines.test)
+        }
+
+        val jvmMain by getting {
+            dependencies {
+                // JVM SQLite driver — needed for jvmMain's platformModule actual
+                implementation(libs.sqldelight.jvm)
+            }
+        }
+
+        jvmTest.dependencies {
+            // jvmTest inherits jvmMain's sqldelight-jvm; no extra deps needed here
         }
     }
 }
